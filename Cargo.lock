@@ -373,9 +373,9 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hocon_"
-version = "0.12.5"
+version = "0.12.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1f416551962ba6e5a5e5c0ace7b1ce0a19339e573da2570b04bcde03c99825f"
+checksum = "41a6152a7bfdfa4970d73244ced954b3adf592b476467136425fd6509381d9a0"
 dependencies = [
  "aho-corasick",
  "java-properties",
