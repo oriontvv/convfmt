@@ -353,6 +353,20 @@ fn test_convert_formats_null_hocon() {
 )]
 #[case(
     Format::Jsonl,
+    Format::Json,
+    "{\"id\":1}\n{\"id\":2}\n",
+    r#"[{"id":1},{"id":2}]"#,
+    true
+)]
+#[case(
+    Format::Jsonl,
+    Format::Jsonl,
+    "{\"id\":1}\n\"\\n\"\n{\"id\":2}\n",
+    "{\"id\":1}\n\"\\n\"\n{\"id\":2}\n",
+    false
+)]
+#[case(
+    Format::Jsonl,
     Format::Xml,
     r#"{"age":55000,"immortal":true,"name":"Gendalf the \"White\"","power":50.0}
 {"age":50,"immortal":false,"name":"Frodo","power":5.0}
