@@ -145,8 +145,17 @@ pub fn dump_value(value: &Value, format: Format, is_compact: bool) -> Result<Vec
         (Format::Toml, false) => toml::to_string_pretty(value).map(|e| e.into_bytes())?,
         (Format::Toon, _) => toon_format::encode_default(value)?.as_bytes().to_vec(),
         (Format::Xml, _) => {
-            let json_dumped = serde_json::to_vec(value)?;
-            json_to_xml(&json_dumped)?
+            if let Value::Jsonl(v) = value {
+                let mut output = Vec::new();
+                for item in &v.items {
+                    output.extend(json_to_xml(&serde_json::to_vec(item)?)?);
+                    output.push(b'\n');
+                }
+                output
+            } else {
+                let json_dumped = serde_json::to_vec(value)?;
+                json_to_xml(&json_dumped)?
+            }
         }
         (Format::Yaml, _) => yaml_serde::to_string(value).map(|e| e.into_bytes())?,
     };

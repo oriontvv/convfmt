@@ -1,5 +1,4 @@
 use anyhow::{Result, bail};
-use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
@@ -13,12 +12,7 @@ impl Serialize for JsonlWrapper {
     where
         S: serde::Serializer,
     {
-        let mut seq = serializer.serialize_seq(Some(self.items.len()))?;
-        for item in &self.items {
-            seq.serialize_element(&item)?;
-            seq.serialize_element(&'\n')?;
-        }
-        seq.end()
+        self.items.serialize(serializer)
     }
 }
 
