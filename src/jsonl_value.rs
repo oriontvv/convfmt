@@ -1,25 +1,11 @@
 use anyhow::{Result, bail};
-use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct JsonlWrapper {
     pub items: Vec<JsonValue>,
-}
-
-impl Serialize for JsonlWrapper {
-    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let mut seq = serializer.serialize_seq(Some(self.items.len()))?;
-        for item in &self.items {
-            seq.serialize_element(&item)?;
-            seq.serialize_element(&'\n')?;
-        }
-        seq.end()
-    }
 }
 
 pub fn load_jsonl(bytes: &[u8]) -> Result<JsonlWrapper> {

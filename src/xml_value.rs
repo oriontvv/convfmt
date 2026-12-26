@@ -136,10 +136,18 @@ fn parse_value(s: &str) -> JsonValue {
     JsonValue::String(s.to_string())
 }
 
-pub fn json_to_xml(json: &[u8]) -> Result<Vec<u8>> {
+pub fn json_to_xml(json: &[u8], is_compact: bool) -> Result<Vec<u8>> {
     let xml: JsonValue = serde_json::from_slice(json)?;
     let mut buffer = String::new();
-    dump_xml(&xml, &mut buffer, None)?;
+    match &xml {
+        JsonValue::Array(items) if !is_compact => {
+            for item in items {
+                dump_xml(item, &mut buffer, None)?;
+                buffer.push('\n');
+            }
+        }
+        _ => dump_xml(&xml, &mut buffer, None)?,
+    }
     Ok(buffer.into_bytes())
 }
 

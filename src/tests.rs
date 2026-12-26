@@ -372,6 +372,15 @@ r#"{"age":55000,"immortal":true,"name":"Gendalf the \"White\"","power":50.0}
 false
 )]
 #[case(
+    Format::Jsonl,
+    Format::Json,
+    r#"{"id":1}
+{"id":2}
+"#,
+    r#"[{"id":1},{"id":2}]"#,
+    true
+)]
+#[case(
     Format::Xml,
     Format::Json,
     r#"<root><empty/></root>"#,
@@ -603,9 +612,7 @@ a: 1"#,
     r#"{"b":2,"a":1}
 {"d":4,"c":3}
 "#,
-    r#"<root><a>1</a><b>2</b></root>
-<root><c>3</c><d>4</d></root>
-"#,
+    r#"<root><a>1</a><b>2</b></root><root><c>3</c><d>4</d></root>"#,
     true
 )]
 #[case(
@@ -703,6 +710,218 @@ fn test_load_input_errors(#[case] format: Format, #[case] input: &str) {
 fn test_dump_value_errors(#[case] to_format: Format, #[case] input: &str) {
     let value = load_input(input.as_bytes(), Format::Json).unwrap();
     assert!(dump_value(&value, to_format, true).is_err());
+}
+
+/// Conversions from and to jsonl, compact and pretty.
+#[rstest]
+// jsonl -> json
+#[case(Format::Jsonl, Format::Json, "{\"a\":1}\n", r#"[{"a":1}]"#, true)]
+#[case(
+    Format::Jsonl,
+    Format::Json,
+    "{\"a\":1}\n{\"a\":2}",
+    r#"[{"a":1},{"a":2}]"#,
+    true
+)]
+#[case(Format::Jsonl, Format::Json, "", "[]", true)]
+#[case(
+    Format::Jsonl,
+    Format::Json,
+    "{\"a\":1}\n{\"a\":2}\n",
+    "[\n  {\n    \"a\": 1\n  },\n  {\n    \"a\": 2\n  }\n]",
+    false
+)]
+// non-object lines and nesting survive
+#[case(
+    Format::Jsonl,
+    Format::Json,
+    "1\n\"x\"\n[1,2]\nnull\n{\"n\":{\"k\":[true]}}\n",
+    r#"[1,"x",[1,2],null,{"n":{"k":[true]}}]"#,
+    true
+)]
+#[case(
+    Format::Jsonl,
+    Format::Json,
+    "{\"s\":\"é\\n\"}\n",
+    r#"[{"s":"é\n"}]"#,
+    true
+)]
+// jsonl -> other formats
+#[case(
+    Format::Jsonl,
+    Format::Yaml,
+    "{\"a\":1}\n{\"a\":2}\n",
+    "- a: 1\n- a: 2\n",
+    true
+)]
+#[case(
+    Format::Jsonl,
+    Format::Csv,
+    "{\"a\":1,\"b\":\"x\"}\n{\"a\":2,\"b\":\"y\"}\n",
+    "a,b\n1,\"x\"\n2,\"y\"\n",
+    true
+)]
+#[case(
+    Format::Jsonl,
+    Format::Xml,
+    "{\"a\":1}\n{\"a\":2}\n",
+    "<root><a>1</a></root><root><a>2</a></root>",
+    true
+)]
+#[case(
+    Format::Jsonl,
+    Format::Xml,
+    "{\"a\":1}\n{\"a\":2}\n",
+    "<root><a>1</a></root>\n<root><a>2</a></root>\n",
+    false
+)]
+// jsonl -> jsonl
+#[case(
+    Format::Jsonl,
+    Format::Jsonl,
+    "{\"a\": 1}\n  {\"b\" :2}\n",
+    "{\"a\":1}\n{\"b\":2}\n",
+    true
+)]
+#[case(
+    Format::Jsonl,
+    Format::Jsonl,
+    "{\"a\":1}\n{\"b\":2}",
+    "{\"a\":1}\n{\"b\":2}\n",
+    false
+)]
+#[case(Format::Jsonl, Format::Jsonl, "", "", true)]
+// other formats -> jsonl
+#[case(
+    Format::Json,
+    Format::Jsonl,
+    r#"[{"a":1},{"a":2}]"#,
+    "{\"a\":1}\n{\"a\":2}\n",
+    true
+)]
+#[case(
+    Format::Json,
+    Format::Jsonl,
+    r#"[{"a":1},{"a":2}]"#,
+    "{\"a\":1}\n{\"a\":2}\n",
+    false
+)]
+#[case(Format::Json, Format::Jsonl, "[]", "", true)]
+#[case(
+    Format::Json,
+    Format::Jsonl,
+    r#"[1,"x",null,[2]]"#,
+    "1\n\"x\"\nnull\n[2]\n",
+    true
+)]
+#[case(
+    Format::Yaml,
+    Format::Jsonl,
+    "- a: 1\n- a: 2\n",
+    "{\"a\":1}\n{\"a\":2}\n",
+    true
+)]
+#[case(
+    Format::Csv,
+    Format::Jsonl,
+    "a,b\n1,x\n2,y\n",
+    "{\"a\":1,\"b\":\"x\"}\n{\"a\":2,\"b\":\"y\"}\n",
+    true
+)]
+#[case(
+    Format::Hjson,
+    Format::Jsonl,
+    "[{a: 1}, {a: 2}]",
+    "{\"a\":1}\n{\"a\":2}\n",
+    true
+)]
+fn test_jsonl_convert(
+    #[case] from_format: Format,
+    #[case] to_format: Format,
+    #[case] input: &str,
+    #[case] expected_output: &str,
+    #[case] is_compact: bool,
+) {
+    let value = load_input(input.as_bytes(), from_format).unwrap();
+    let output = String::from_utf8(dump_value(&value, to_format, is_compact).unwrap()).unwrap();
+
+    assert_eq!(output, expected_output);
+}
+
+/// A root array becomes several xml roots, one per line when pretty,
+/// whatever the source format is.
+#[rstest]
+#[case(
+    Format::Json,
+    r#"[{"a":1},{"a":2}]"#,
+    "<root><a>1</a></root>\n<root><a>2</a></root>\n",
+    false
+)]
+#[case(
+    Format::Json,
+    r#"[{"a":1},{"a":2}]"#,
+    "<root><a>1</a></root><root><a>2</a></root>",
+    true
+)]
+#[case(
+    Format::Yaml,
+    "- a: 1\n- a: 2\n",
+    "<root><a>1</a></root>\n<root><a>2</a></root>\n",
+    false
+)]
+#[case(Format::Json, r#"{"a":[1,2]}"#, "<root><a>1</a><a>2</a></root>", false)]
+fn test_xml_root_array_lines(
+    #[case] from_format: Format,
+    #[case] input: &str,
+    #[case] expected_output: &str,
+    #[case] is_compact: bool,
+) {
+    let value = load_input(input.as_bytes(), from_format).unwrap();
+    let output = String::from_utf8(dump_value(&value, Format::Xml, is_compact).unwrap()).unwrap();
+
+    assert_eq!(output, expected_output);
+}
+
+/// Sort keys and ignore-unsupported reach every line of a jsonl input.
+#[test]
+fn test_jsonl_sort_keys_to_jsonl() {
+    let input = "{\"b\":2,\"a\":1}\n{\"d\":4,\"c\":3}\n";
+    let mut value = load_input(input.as_bytes(), Format::Jsonl).unwrap();
+    sort_keys(&mut value);
+    let output = String::from_utf8(dump_value(&value, Format::Jsonl, true).unwrap()).unwrap();
+
+    assert_eq!(output, "{\"a\":1,\"b\":2}\n{\"c\":3,\"d\":4}\n");
+}
+
+/// Jsonl output round-trips through jsonl input.
+#[test]
+fn test_jsonl_roundtrip() {
+    let input = "{\"a\":1,\"b\":[1,2]}\n{\"c\":null}\n3\n";
+    let value = load_input(input.as_bytes(), Format::Jsonl).unwrap();
+    let dumped = dump_value(&value, Format::Jsonl, true).unwrap();
+
+    assert_eq!(String::from_utf8(dumped).unwrap(), input);
+}
+
+/// Malformed lines are reported, wherever they are.
+#[rstest]
+#[case("{\"a\":1}\n{broken}\n")]
+#[case("{\"a\":1}\n\n{\"a\":2}\n")]
+#[case("{\"a\":1} {\"a\":2}\n")]
+#[case("[1,2\n")]
+fn test_jsonl_load_errors(#[case] input: &str) {
+    assert!(load_input(input.as_bytes(), Format::Jsonl).is_err());
+}
+
+/// Only a root array can be written as jsonl.
+#[rstest]
+#[case(Format::Json, "1")]
+#[case(Format::Json, r#""x""#)]
+#[case(Format::Json, "null")]
+#[case(Format::Yaml, "a: 1")]
+fn test_jsonl_dump_non_array_errors(#[case] from_format: Format, #[case] input: &str) {
+    let value = load_input(input.as_bytes(), from_format).unwrap();
+    assert!(dump_value(&value, Format::Jsonl, true).is_err());
 }
 
 /// Every `sort_*` implementation handles arrays in a separate branch.
@@ -840,7 +1059,7 @@ fn test_ignore_unsupported_jsonl() {
     assert_eq!(ignore_unsupported(&mut value, Format::Toml), 2);
     let output = String::from_utf8(dump_value(&value, Format::Xml, true).unwrap()).unwrap();
 
-    assert_eq!(output, "<root><a>1</a></root>\n<root><d>2</d></root>\n");
+    assert_eq!(output, "<root><a>1</a></root><root><d>2</d></root>");
 }
 
 /// Toml and plist have no null variant to drop, but the walk still has to
