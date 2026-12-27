@@ -5,8 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+
+## [2.4.1] - 2026-12-27
 ### Added
 - nix support
+
+### Fixed
+- jsonl extra newlines [#248](https://github.com/oriontvv/convfmt/pull/248), thanks @maximillions-dev for the report
 
 
 ## [2.4.0] - 2026-10-26
