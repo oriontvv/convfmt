@@ -146,7 +146,7 @@ pub fn dump_value(value: &Value, format: Format, is_compact: bool) -> Result<Vec
         (Format::Toon, _) => toon_format::encode_default(value)?.as_bytes().to_vec(),
         (Format::Xml, _) => {
             let json_dumped = serde_json::to_vec(value)?;
-            json_to_xml(&json_dumped)?
+            json_to_xml(&json_dumped, is_compact)?
         }
         (Format::Yaml, _) => yaml_serde::to_string(value).map(|e| e.into_bytes())?,
     };
